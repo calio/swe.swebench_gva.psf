@@ -29,7 +29,7 @@ from .adapters import HTTPAdapter
 
 from .utils import (
     requote_uri, get_environ_proxies, get_netrc_auth, should_bypass_proxies,
-    get_auth_from_url, rewind_body, resolve_proxies
+    get_auth_from_url, rewind_body, resolve_proxies, prepend_scheme_if_needed
 )
 
 from .status_codes import codes
@@ -289,11 +289,13 @@ class SessionRedirectMixin(object):
             del headers['Proxy-Authorization']
 
         try:
-            username, password = get_auth_from_url(new_proxies[scheme])
+            proxy = new_proxies[scheme]
+            proxy = prepend_scheme_if_needed(proxy, 'http')
+            username, password = get_auth_from_url(proxy)
         except KeyError:
             username, password = None, None
 
-        if username and password:
+        if username:
             headers['Proxy-Authorization'] = _basic_auth_str(username, password)
 
         return new_proxies

@@ -384,6 +384,7 @@ class HTTPAdapter(BaseAdapter):
         :rtype: dict
         """
         headers = {}
+        proxy = prepend_scheme_if_needed(proxy, 'http')
         username, password = get_auth_from_url(proxy)
 
         if username:

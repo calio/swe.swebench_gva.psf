@@ -1,0 +1,70 @@
+diff --git a/requests/adapters.py b/requests/adapters.py
+index fe22ff45..e8414480 100644
+--- a/requests/adapters.py
++++ b/requests/adapters.py
+@@ -384,6 +384,7 @@ class HTTPAdapter(BaseAdapter):
+         :rtype: dict
+         """
+         headers = {}
++        proxy = prepend_scheme_if_needed(proxy, 'http')
+         username, password = get_auth_from_url(proxy)
+ 
+         if username:
+diff --git a/requests/sessions.py b/requests/sessions.py
+index 3f59cab9..34358815 100644
+--- a/requests/sessions.py
++++ b/requests/sessions.py
+@@ -29,7 +29,7 @@ from .adapters import HTTPAdapter
+ 
+ from .utils import (
+     requote_uri, get_environ_proxies, get_netrc_auth, should_bypass_proxies,
+-    get_auth_from_url, rewind_body, resolve_proxies
++    get_auth_from_url, rewind_body, resolve_proxies, prepend_scheme_if_needed
+ )
+ 
+ from .status_codes import codes
+@@ -289,11 +289,13 @@ class SessionRedirectMixin(object):
+             del headers['Proxy-Authorization']
+ 
+         try:
+-            username, password = get_auth_from_url(new_proxies[scheme])
++            proxy = new_proxies[scheme]
++            proxy = prepend_scheme_if_needed(proxy, 'http')
++            username, password = get_auth_from_url(proxy)
+         except KeyError:
+             username, password = None, None
+ 
+-        if username and password:
++        if username:
+             headers['Proxy-Authorization'] = _basic_auth_str(username, password)
+ 
+         return new_proxies
+diff --git a/requests/utils.py b/requests/utils.py
+index 1c2ae4e0..afa26b57 100644
+--- a/requests/utils.py
++++ b/requests/utils.py
+@@ -976,9 +976,24 @@ def prepend_scheme_if_needed(url, new_scheme):
+ 
+     if scheme is None:
+         scheme = new_scheme
++    elif not host:
++        # If there's a scheme but no host, it might be a case where the scheme
++        # is actually part of the auth (e.g., "user:pass@host:port").
++        # In this case, prepend the new_scheme and re-parse.
++        url = new_scheme + '://' + url
++        parsed = parse_url(url)
++        scheme, auth, host, port, path, query, fragment = parsed
++        netloc = parsed.netloc
++        if not netloc:
++            netloc, path = path, netloc
++    
+     if path is None:
+         path = ''
+ 
++    # Reconstruct netloc with auth if present
++    if auth:
++        netloc = auth + '@' + netloc
++
+     return urlunparse((scheme, netloc, path, '', query, fragment))
+ 
+ 

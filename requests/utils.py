@@ -976,8 +976,23 @@ def prepend_scheme_if_needed(url, new_scheme):
 
     if scheme is None:
         scheme = new_scheme
+    elif not host:
+        # If there's a scheme but no host, it might be a case where the scheme
+        # is actually part of the auth (e.g., "user:pass@host:port").
+        # In this case, prepend the new_scheme and re-parse.
+        url = new_scheme + '://' + url
+        parsed = parse_url(url)
+        scheme, auth, host, port, path, query, fragment = parsed
+        netloc = parsed.netloc
+        if not netloc:
+            netloc, path = path, netloc
+    
     if path is None:
         path = ''
+
+    # Reconstruct netloc with auth if present
+    if auth:
+        netloc = auth + '@' + netloc
 
     return urlunparse((scheme, netloc, path, '', query, fragment))
 
