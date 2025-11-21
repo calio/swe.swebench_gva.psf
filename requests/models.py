@@ -444,10 +444,11 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
                 (body, content_type) = self._encode_files(files, data)
             else:
                 if data:
-                    body = self._encode_params(data)
                     if isinstance(data, basestring) or hasattr(data, 'read'):
+                        body = data
                         content_type = None
                     else:
+                        body = self._encode_params(data)
                         content_type = 'application/x-www-form-urlencoded'
 
             self.prepare_content_length(body)
