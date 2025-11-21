@@ -405,6 +405,15 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
                 raise InvalidURL('URL has an invalid label.')
         elif host.startswith(u'*'):
             raise InvalidURL('URL has an invalid label.')
+        else:
+            # For ASCII hostnames, we still need to validate them by attempting IDNA encoding
+            # to catch invalid labels like leading dots (e.g., ".example.com")
+            # Skip validation for IPv6 addresses (enclosed in brackets)
+            if not (host.startswith(u'[') and host.endswith(u']')):
+                try:
+                    self._get_idna_encoded_host(host)
+                except UnicodeError:
+                    raise InvalidURL('URL has an invalid label.')
 
         # Carefully reconstruct the network location
         netloc = auth or ''
