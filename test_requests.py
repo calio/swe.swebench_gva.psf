@@ -434,6 +434,22 @@ class RequestsTestCase(unittest.TestCase):
         assert b'name="stuff"' in prep.body
         assert b'name="b\'stuff\'"' not in prep.body
 
+    def test_unicode_method_name(self):
+        """Test that unicode method names are properly converted to native strings."""
+        # Test with unicode method name
+        r = requests.Request(method=u'POST', url=httpbin('post'))
+        prep = r.prepare()
+        # Verify the method is a native string (str in both Python 2 and 3)
+        assert isinstance(prep.method, str)
+        assert prep.method == 'POST'
+        
+        # Test with other unicode methods
+        for method in [u'GET', u'PUT', u'DELETE', u'PATCH', u'HEAD', u'OPTIONS']:
+            r = requests.Request(method=method, url=httpbin('get'))
+            prep = r.prepare()
+            assert isinstance(prep.method, str)
+            assert prep.method == method.upper()
+
     def test_custom_content_type(self):
         r = requests.post(httpbin('post'),
                           data={'stuff': json.dumps({'a': 123})},

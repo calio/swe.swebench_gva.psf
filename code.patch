@@ -1,0 +1,168 @@
+diff --git a/requests/cookies.py b/requests/cookies.py
+index ea56c065..53393974 100644
+--- a/requests/cookies.py
++++ b/requests/cookies.py
+@@ -8,6 +8,10 @@ requests.utils imports from here, so be careful with imports.
+ 
+ import time
+ import collections
++try:
++    from collections.abc import MutableMapping
++except ImportError:
++    from collections import MutableMapping
+ from .compat import cookielib, urlparse, Morsel
+ 
+ try:
+@@ -145,7 +149,7 @@ class CookieConflictError(RuntimeError):
+     Use .get and .set and include domain and path args in order to be more specific."""
+ 
+ 
+-class RequestsCookieJar(cookielib.CookieJar, collections.MutableMapping):
++class RequestsCookieJar(cookielib.CookieJar, MutableMapping):
+     """Compatibility class; is a cookielib.CookieJar, but exposes a dict interface.
+ 
+     This is the CookieJar we create by default for requests and sessions that
+diff --git a/requests/models.py b/requests/models.py
+index f82f56a3..a96b7d65 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -8,6 +8,10 @@ This module contains the primary objects that power Requests.
+ """
+ 
+ import collections
++try:
++    from collections.abc import Callable
++except ImportError:
++    from collections import Callable
+ import logging
+ import datetime
+ 
+@@ -153,10 +157,10 @@ class RequestHooksMixin(object):
+         if event not in self.hooks:
+             raise ValueError('Unsupported event specified, with event name "%s"' % (event))
+ 
+-        if isinstance(hook, collections.Callable):
++        if isinstance(hook, Callable):
+             self.hooks[event].append(hook)
+         elif hasattr(hook, '__iter__'):
+-            self.hooks[event].extend(h for h in hook if isinstance(h, collections.Callable))
++            self.hooks[event].extend(h for h in hook if isinstance(h, Callable))
+ 
+     def deregister_hook(self, event, hook):
+         """Deregister a previously registered hook.
+@@ -307,7 +311,7 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+         """Prepares the given HTTP method."""
+         self.method = method
+         if self.method is not None:
+-            self.method = self.method.upper()
++            self.method = to_native_string(self.method.upper())
+ 
+     def prepare_url(self, url, params):
+         """Prepares the given HTTP URL."""
+diff --git a/requests/packages/urllib3/_collections.py b/requests/packages/urllib3/_collections.py
+index 282b8d5e..95ceddd4 100644
+--- a/requests/packages/urllib3/_collections.py
++++ b/requests/packages/urllib3/_collections.py
+@@ -4,7 +4,10 @@
+ # This module is part of urllib3 and is released under
+ # the MIT License: http://www.opensource.org/licenses/mit-license.php
+ 
+-from collections import MutableMapping
++try:
++    from collections.abc import MutableMapping
++except ImportError:
++    from collections import MutableMapping
+ from threading import RLock
+ 
+ try: # Python 2.7+
+diff --git a/requests/sessions.py b/requests/sessions.py
+index cc72f65d..90ba55bd 100644
+--- a/requests/sessions.py
++++ b/requests/sessions.py
+@@ -9,7 +9,10 @@ requests (cookies, auth, proxies).
+ 
+ """
+ import os
+-from collections import Mapping
++try:
++    from collections.abc import Mapping
++except ImportError:
++    from collections import Mapping
+ from datetime import datetime
+ 
+ from .compat import cookielib, OrderedDict, urljoin, urlparse, urlunparse
+diff --git a/requests/structures.py b/requests/structures.py
+index a1759137..96634237 100644
+--- a/requests/structures.py
++++ b/requests/structures.py
+@@ -10,6 +10,10 @@ Data structures that power Requests.
+ 
+ import os
+ import collections
++try:
++    from collections.abc import MutableMapping
++except ImportError:
++    from collections import MutableMapping
+ from itertools import islice
+ 
+ 
+@@ -34,7 +38,7 @@ class IteratorProxy(object):
+         return "".join(islice(self.i, None, n))
+ 
+ 
+-class CaseInsensitiveDict(collections.MutableMapping):
++class CaseInsensitiveDict(MutableMapping):
+     """
+     A case-insensitive ``dict``-like object.
+ 
+diff --git a/requests/utils.py b/requests/utils.py
+index 4283560e..264c8d2b 100644
+--- a/requests/utils.py
++++ b/requests/utils.py
+@@ -12,6 +12,10 @@ that are also useful for external consumption.
+ import cgi
+ import codecs
+ import collections
++try:
++    from collections.abc import Mapping
++except ImportError:
++    from collections import Mapping
+ import io
+ import os
+ import platform
+@@ -149,7 +153,7 @@ def to_key_val_list(value):
+     if isinstance(value, (str, bytes, bool, int)):
+         raise ValueError('cannot encode objects that are not 2-tuples')
+ 
+-    if isinstance(value, collections.Mapping):
++    if isinstance(value, Mapping):
+         value = value.items()
+ 
+     return list(value)
+diff --git a/test_requests.py b/test_requests.py
+index a593db30..5d2f51c8 100755
+--- a/test_requests.py
++++ b/test_requests.py
+@@ -434,6 +434,22 @@ class RequestsTestCase(unittest.TestCase):
+         assert b'name="stuff"' in prep.body
+         assert b'name="b\'stuff\'"' not in prep.body
+ 
++    def test_unicode_method_name(self):
++        """Test that unicode method names are properly converted to native strings."""
++        # Test with unicode method name
++        r = requests.Request(method=u'POST', url=httpbin('post'))
++        prep = r.prepare()
++        # Verify the method is a native string (str in both Python 2 and 3)
++        assert isinstance(prep.method, str)
++        assert prep.method == 'POST'
++        
++        # Test with other unicode methods
++        for method in [u'GET', u'PUT', u'DELETE', u'PATCH', u'HEAD', u'OPTIONS']:
++            r = requests.Request(method=method, url=httpbin('get'))
++            prep = r.prepare()
++            assert isinstance(prep.method, str)
++            assert prep.method == method.upper()
++
+     def test_custom_content_type(self):
+         r = requests.post(httpbin('post'),
+                           data={'stuff': json.dumps({'a': 123})},
